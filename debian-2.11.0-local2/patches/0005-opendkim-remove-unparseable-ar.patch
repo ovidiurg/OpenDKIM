@@ -1,0 +1,29 @@
+diff --git a/opendkim/opendkim.c b/opendkim/opendkim.c
+index 38e50f4..95a9a16 100644
+--- a/opendkim/opendkim.c
++++ b/opendkim/opendkim.c
+@@ -13687,6 +13687,24 @@ mlfi_eom(SMFICTX *ctx)
+ 						       hdr->hdr_hdr);
+ 					}
+ 
++					/*
++					**  An unparseable field cannot be
++					**  vetted, so do not let it survive
++					**  the removal pass.
++					*/
++
++					if (dkimf_chgheader(ctx, hdr->hdr_hdr,
++					                    c,
++					                    NULL) != MI_SUCCESS)
++					{
++						if (conf->conf_dolog)
++						{
++							syslog(LOG_WARNING,
++							       "failed to remove %s: header",
++							       hdr->hdr_hdr);
++						}
++					}
++
+ 					continue;
+ 				}
+ 

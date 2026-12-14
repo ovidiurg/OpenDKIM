@@ -1,0 +1,132 @@
+diff --git a/libopendkim/dkim.c b/libopendkim/dkim.c
+index 4922733..274c850 100644
+--- a/libopendkim/dkim.c
++++ b/libopendkim/dkim.c
+@@ -1700,6 +1700,9 @@ dkim_sig_domainok(DKIM *dkim, DKIM_SET *set)
+ 	u_char *i;
+ 	u_char *d;
+ 	u_char addr[MAXADDRESS + 1];
++	char dbuf[MAXADDRESS + 1];
++	char *dp;
++	char *de;
+ 
+ 	assert(dkim != NULL);
+ 	assert(set != NULL);
+@@ -1711,22 +1714,41 @@ dkim_sig_domainok(DKIM *dkim, DKIM_SET *set)
+ 	assert(d != NULL);
+ 
+ 	memset(addr, '\0', sizeof addr);
++	memset(dbuf, '\0', sizeof dbuf);
+ 
+ 	if (i == NULL)
+ 		snprintf((char *) addr, sizeof addr, "@%s", d);
+ 	else
+-		dkim_qp_decode(i, addr, sizeof addr - 1);
++		(void) dkim_qp_decode(i, addr, sizeof addr - 1);
+ 
+-	at = strchr((char *) addr, '@');
+-	if (at == NULL)
++	/*
++	**  The AUID domain is whatever follows the last "@": the local part
++	**  may be a quoted string and may itself contain "@" (escaped or
++	**  not), so the first "@" is not the separator (CVE-2026-101277).
++	**  Trailing dots are the fully qualified form and are ignored.
++	*/
++	dp = (char *) addr + strlen((char *) addr);
++	while (dp > (char *) addr && dp[-1] == '.')
++		*--dp = '\0';
++
++	at = strrchr((char *) addr, '@');
++	if (at == NULL || at[1] == '\0')
++		return FALSE;
++
++	(void) strlcpy(dbuf, (char *) d, sizeof dbuf);
++	de = dbuf + strlen(dbuf);
++	while (de > dbuf && de[-1] == '.')
++		*--de = '\0';
++
++	if (dbuf[0] == '\0')
+ 		return FALSE;
+ 
+-	if (strcasecmp(at + 1, (char *) d) == 0)
++	if (strcasecmp(at + 1, dbuf) == 0)
+ 		return TRUE;
+ 
+-	for (dot = strchr(at, '.'); dot != NULL; dot = strchr(dot + 1, '.'))
++	for (dot = at + 1; (dot = strchr(dot, '.')) != NULL; dot++)
+ 	{
+-		if (strcasecmp(dot + 1, (char *) d) == 0)
++		if (strcasecmp(dot + 1, dbuf) == 0)
+ 		{
+ 			dkim->dkim_subdomain = TRUE;
+ 			return TRUE;
+diff --git a/opendkim/opendkim.c b/opendkim/opendkim.c
+index 95a9a16..14e11a4 100644
+--- a/opendkim/opendkim.c
++++ b/opendkim/opendkim.c
+@@ -10603,6 +10603,39 @@ dkimf_sigreport(connctx cc, struct dkimf_config *conf, char *hostname)
+ **  	FALSE iff the filter should reject the message based on results.
+ */
+ 
++/*
++**  DKIMF_ALGORITHM_KNOWN -- TRUE if a= was actually parsed for this signature
++**
++**  The signature algorithm is only filled in after the a= tag has been
++**  processed.  Signatures rejected earlier (bad v=, d=/i= mismatch,
++**  expiry, bad c=, missing/invalid a=) keep the default value, which must
++**  not be reported as rsa-sha1 (CVE-2026-101277).
++*/
++
++static _Bool
++dkimf_algorithm_known(DKIM_SIGINFO *sig)
++{
++	int err;
++
++	err = dkim_sig_geterror(sig);
++	switch (err)
++	{
++	  case DKIM_SIGERROR_VERSION:
++	  case DKIM_SIGERROR_DOMAIN:
++	  case DKIM_SIGERROR_EXPIRED:
++	  case DKIM_SIGERROR_FUTURE:
++	  case DKIM_SIGERROR_TIMESTAMPS:
++	  case DKIM_SIGERROR_INVALID_HC:
++	  case DKIM_SIGERROR_INVALID_BC:
++	  case DKIM_SIGERROR_MISSING_A:
++	  case DKIM_SIGERROR_INVALID_A:
++		return FALSE;
++
++	  default:
++		return TRUE;
++	}
++}
++
+ void
+ dkimf_ar_all_sigs(char *hdr, size_t hdrlen, struct dkimf_dstring *tmpstr,
+                   DKIM *dkim, struct dkimf_config *conf, int *status)
+@@ -10753,6 +10786,8 @@ dkimf_ar_all_sigs(char *hdr, size_t hdrlen, struct dkimf_dstring *tmpstr,
+ 			domain = dkim_sig_getdomain(sigs[c]);
+ 			selector = dkim_sig_getselector(sigs[c]);
+ 			algorithm = dkim_sig_getalgorithm(sigs[c]);
++			if (!dkimf_algorithm_known(sigs[c]))
++				algorithm = NULL;
+ 
+  			dkimf_dstring_blank(tmpstr);
+  			dkimf_dstring_printf(tmpstr, "%s%s",
+@@ -10770,8 +10805,14 @@ dkimf_ar_all_sigs(char *hdr, size_t hdrlen, struct dkimf_dstring *tmpstr,
+  				                                    : dnssec);
+  			}
+  			dkimf_dstring_printf(tmpstr,
+- 			                     " header.d=%s header.i=%s header.a=%s header.s=%s",
+- 			                     domain, val, algorithm, selector);
++ 			                     " header.d=%s header.i=%s",
++ 			                     domain, val);
++ 			if (algorithm != NULL)
++ 			{
++ 				dkimf_dstring_printf(tmpstr, " header.a=%s",
++ 				                     algorithm);
++ 			}
++ 			dkimf_dstring_printf(tmpstr, " header.s=%s", selector);
+  			if (ts == DKIM_STAT_OK)
+  			{
+  				dkimf_dstring_printf(tmpstr, " header.b=%s",
