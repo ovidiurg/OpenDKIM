@@ -1678,6 +1678,9 @@ dkim_sig_domainok(DKIM *dkim, DKIM_SET *set)
 	u_char *i;
 	u_char *d;
 	u_char addr[MAXADDRESS + 1];
+	char dbuf[MAXADDRESS + 1];
+	char *dp;
+	char *de;
 
 	assert(dkim != NULL);
 	assert(set != NULL);
@@ -1689,22 +1692,41 @@ dkim_sig_domainok(DKIM *dkim, DKIM_SET *set)
 	assert(d != NULL);
 
 	memset(addr, '\0', sizeof addr);
+	memset(dbuf, '\0', sizeof dbuf);
 
 	if (i == NULL)
 		snprintf((char *) addr, sizeof addr, "@%s", d);
 	else
-		dkim_qp_decode(i, addr, sizeof addr - 1);
+		(void) dkim_qp_decode(i, addr, sizeof addr - 1);
 
-	at = strchr((char *) addr, '@');
-	if (at == NULL)
+	/*
+	**  The AUID domain is whatever follows the last "@": the local part
+	**  may be a quoted string and may itself contain "@" (escaped or
+	**  not), so the first "@" is not the separator (CVE-2026-101277).
+	**  Trailing dots are the fully qualified form and are ignored.
+	*/
+	dp = (char *) addr + strlen((char *) addr);
+	while (dp > (char *) addr && dp[-1] == '.')
+		*--dp = '\0';
+
+	at = strrchr((char *) addr, '@');
+	if (at == NULL || at[1] == '\0')
 		return FALSE;
 
-	if (strcasecmp(at + 1, (char *) d) == 0)
+	(void) strlcpy(dbuf, (char *) d, sizeof dbuf);
+	de = dbuf + strlen(dbuf);
+	while (de > dbuf && de[-1] == '.')
+		*--de = '\0';
+
+	if (dbuf[0] == '\0')
+		return FALSE;
+
+	if (strcasecmp(at + 1, dbuf) == 0)
 		return TRUE;
 
-	for (dot = strchr(at, '.'); dot != NULL; dot = strchr(dot + 1, '.'))
+	for (dot = at + 1; (dot = strchr(dot, '.')) != NULL; dot++)
 	{
-		if (strcasecmp(dot + 1, (char *) d) == 0)
+		if (strcasecmp(dot + 1, dbuf) == 0)
 		{
 			dkim->dkim_subdomain = TRUE;
 			return TRUE;
