@@ -1,7 +1,7 @@
 # OpenDKIM 2.11.0~beta2-9.1+local2 for Debian 13 (trixie)
 
 Patch set applied to the Debian `opendkim` 2.11.0~beta2-9.1 source package
-for the `pinkaddress.org` mail host. All six patches are new fixes written
+on a Debian 13 (trixie) mail server. All six patches are new fixes written
 for this build; there is no backport from a released upstream version.
 
 Apply them in order with `patch -p1` after the Debian quilt patches have
@@ -64,7 +64,7 @@ sudo postfix reload
 - The milter test `t-verify-ss-no-alg` passes on the patched tree and
   fails on unpatched `develop`: a mismatched `i=` produces no
   `header.a`, a quoted `i=` reports `header.a=rsa-sha256`.
-- Live check on `vm1-amsterdam`: a message with `i=user@evil.example` and
+- Live check on a deployed server: a message with `i=user@evil.example` and
   `d=example.com` produced `dkim=permerror` **without** `header.a`; a
   message with `i="x@y"@example.com` reported `header.a=rsa-sha256`.
 
