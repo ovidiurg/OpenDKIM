@@ -1,0 +1,11 @@
+#!/bin/sh
+#
+# Regression test for CVE-2026-101277: identity parsing and algorithm
+# reporting in Authentication-Results
+
+if [ x"$srcdir" = x"" ]
+then
+	srcdir=`pwd`
+fi
+
+../../miltertest/miltertest $MILTERTESTFLAGS -s $srcdir/t-verify-ss-no-alg.lua
