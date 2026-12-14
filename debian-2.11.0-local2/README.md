@@ -95,6 +95,8 @@ skips tests that query live DNS.
 
 ## Packages
 
+Prebuilt packages: [debian-2.11.0-beta2-9.1-local2-trixie](https://github.com/ovidiurg/OpenDKIM/releases/tag/debian-2.11.0-beta2-9.1-local2-trixie).
+
 The GitHub release carries unsigned amd64 packages built on Debian 13
 from the Debian source package plus these patches:
 
