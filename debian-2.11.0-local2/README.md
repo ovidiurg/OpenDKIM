@@ -64,7 +64,7 @@ sudo postfix reload
 - The milter test `t-verify-ss-no-alg` passes on the patched tree and
   fails on unpatched `develop`: a mismatched `i=` produces no
   `header.a`, a quoted `i=` reports `header.a=rsa-sha256`.
-- Live check on a deployed server: a message with `i=user@evil.example` and
+- Behavioural check: a message with `i=user@evil.example` and
   `d=example.com` produced `dkim=permerror` **without** `header.a`; a
   message with `i="x@y"@example.com` reported `header.a=rsa-sha256`.
 
