@@ -56,6 +56,31 @@ sudo systemctl restart opendkim
 sudo postfix reload
 ```
 
+
+## Build from upstream develop (non-Debian)
+
+```sh
+git clone https://github.com/trusteddomainproject/OpenDKIM
+cd OpenDKIM
+git checkout develop
+
+git remote add fork https://github.com/ovidiurg/OpenDKIM
+git fetch fork security/tag-parser-identity
+git merge fork/security/tag-parser-identity
+
+autoreconf -fi
+./configure --with-lua --with-unbound
+make -j"$(nproc)"
+cd libopendkim && make check && cd ..
+sudo make install
+```
+
+The other fixes (CVE-2026-100888/100889, #441/#434) are carried in the
+`security/cve-2026-100888-100889` and `security/ar-unparseable` branches
+and are proposed upstream as PR #443 and PR #445. `--with-lua` is needed
+for the miltertest-based tests; `./configure --disable-live-testing`
+skips tests that query live DNS.
+
 ## Validation
 
 - Upstream `develop` suite on the patched branches: **175/175**
