@@ -105,5 +105,10 @@ from the Debian source package plus these patches:
 - `libvbr2_2.11.0~beta2-9.1+local2_amd64.deb`
 - debug symbols for the same packages
 
+GitHub replaces `~` with `.` in asset filenames, so the downloaded
+OpenDKIM files are named `2.11.0.beta2-9.1+local2_...`; the package
+version inside them is still `2.11.0~beta2-9.1+local2`. `SHA256SUMS` lists
+the hosted names.
+
 Verify with the attached `SHA256SUMS`. The packages are not signed and are
 not a substitute for a Debian security update.
